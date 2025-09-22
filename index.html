@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Oferta de Disciplinas - Protótipo</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif; margin:0; background:#f6f8fb}
+    header{background:#0b5394;color:#fff;padding:16px 24px}
+    main{max-width:960px;margin:24px auto;background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+    h1{margin:0 0 8px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    label{font-weight:bold;display:block;margin-bottom:4px}
+    input,select{width:100%;padding:10px;border:1px solid #d1d9e6;border-radius:8px}
+    .row{margin-bottom:12px}
+    .actions{
+      display:flex;gap:12px;margin-top:16px;
+      position:sticky; bottom:0; background:#fff; padding:12px 0 0 0;
+      border-top:1px solid #eef2f7
+    }
+    button{padding:10px 16px;border:0;border-radius:10px;cursor:pointer}
+    .primary{background:#0b5394;color:#fff}
+    .secondary{background:#e8eef7}
+    .error{color:#b00020;margin:8px 0; white-space:pre-line}
+    .success{color:#0a7f3f;margin:8px 0}
+    .hidden{display:none}
+    .pill{display:inline-block;background:#eef5ff;padding:4px 8px;border-radius:999px;margin:2px 6px 0 0}
+    footer{color:#667;padding:16px;text-align:center}
+    .resume{background:#f9fbff;border:1px dashed #cdd7ef;border-radius:12px;padding:16px;margin-top:16px}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Oferta de Disciplinas (Protótipo)</h1>
+  <small>Fluxo: Preencher → Salvar → Avançar</small>
+</header>
+<main>
+  <form id="formOferta" novalidate>
+    <div class="grid">
+      <div class="row">
+        <label>Nome do docente responsável *</label>
+        <input id="docente" required />
+      </div>
+      <div class="row">
+        <label>Disciplina *</label>
+        <input id="disciplina" required />
+      </div>
+    </div>
+    <div class="grid">
+      <div class="row">
+        <label>Nome da Oferta de Disciplina *</label>
+        <input id="nomeOferta" required />
+      </div>
+      <div class="row">
+        <label>Sigla *</label>
+        <input id="sigla" required maxlength="12"/>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="row">
+        <label>Créditos *</label>
+        <input id="creditos" type="number" inputmode="numeric" min="0" required />
+      </div>
+      <div class="row">
+        <label>Carga Horária (h) *</label>
+        <input id="carga" type="number" inputmode="numeric" min="0" required />
+      </div>
+      <div class="row">
+        <label>Oferta para *</label>
+        <select id="tipo" required>
+          <option value="">Selecione...</option>
+          <option value="Obrigatória">Obrigatória</option>
+          <option value="Eletiva">Eletiva</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="row">
+        <label>Data de Matrícula *</label>
+        <input id="dataMatricula" type="date" required />
+      </div>
+      <div class="row">
+        <label>Início das Aulas *</label>
+        <input id="inicio" type="date" required />
+      </div>
+    </div>
+    <div class="grid">
+      <div class="row">
+        <label>Previsão de Término *</label>
+        <input id="termino" type="date" required />
+      </div>
+      <div class="row">
+        <label>Número de Encontros *</label>
+        <input id="encontros" type="number" inputmode="numeric" min="1" required />
+      </div>
+    </div>
+    <div class="row">
+      <label>Vagas *</label>
+      <input id="vagas" type="number" inputmode="numeric" min="0" required />
+    </div>
+
+    <div id="msg" class="error hidden"></div>
+    <div id="ok" class="success hidden">Oferta salva com sucesso no seu navegador.</div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="btnSalvar">Salvar</button>
+      <button type="button" class="secondary" id="btnAvancar">Avançar</button>
+      <!-- NOVO: botão Limpar -->
+      <button type="button" class="secondary" id="btnLimpar">Limpar</button>
+    </div>
+  </form>
+
+  <section id="resumo" class="resume hidden">
+    <h3>Resumo da Oferta</h3>
+    <div id="chips"></div>
+    <p><strong>ID:</strong> <span id="rid"></span></p>
+    <p>Dados persistidos via <code>localStorage</code>.</p>
+  </section>
+</main>
+<footer>Protótipo educacional • Engenharia & Projeto de Software</footer>
+
+<script>
+/* Utilidades seguras */
+function toInt(v){ const n = Number(v); return (Number.isInteger(n)? n : null); }
+function parseISODate(v){ if(!v) return null; const d = new Date(v+"T00:00:00"); return isNaN(d)? null : d; }
+
+const fields = ['docente','disciplina','nomeOferta','sigla','creditos','carga','tipo','dataMatricula','inicio','termino','encontros','vagas'];
+function label(k){
+  const map = {docente:'Nome do docente responsável', disciplina:'Disciplina', nomeOferta:'Nome da Oferta de Disciplina',
+    sigla:'Sigla', creditos:'Créditos', carga:'Carga Horária', tipo:'Oferta para',
+    dataMatricula:'Data de Matrícula', inicio:'Início das Aulas', termino:'Previsão de Término',
+    encontros:'Número de Encontros', vagas:'Vagas'};
+  return map[k]||k;
+}
+function collect(){ const o={}; for(const f of fields){ o[f]=(document.getElementById(f).value||'').trim(); } return o; }
+function show(id,on){ document.getElementById(id).classList.toggle('hidden', !on); }
+
+function validate(o){
+  const errs=[];
+  for(const k of fields){ if(!o[k]) errs.push(`Campo obrigatório: ${label(k)}`); }
+  const creditos = toInt(o.creditos);
+  const carga    = toInt(o.carga);
+  const encontros= toInt(o.encontros);
+  const vagas    = toInt(o.vagas);
+  if(creditos===null || creditos<0) errs.push('Créditos deve ser inteiro ≥ 0');
+  if(carga===null || carga<0) errs.push('Carga Horária deve ser inteiro ≥ 0');
+  if(encontros===null || encontros<1) errs.push('Número de Encontros deve ser inteiro ≥ 1');
+  if(vagas===null || vagas<0) errs.push('Vagas deve ser inteiro ≥ 0');
+  if(o.tipo && !['Obrigatória','Eletiva'].includes(o.tipo)) errs.push('Oferta para deve ser Obrigatória ou Eletiva');
+
+  const dMat=parseISODate(o.dataMatricula), dIni=parseISODate(o.inicio), dTer=parseISODate(o.termino);
+  if(!dMat) errs.push('Data de Matrícula inválida');
+  if(!dIni) errs.push('Início das Aulas inválido');
+  if(!dTer) errs.push('Previsão de Término inválida');
+  if(dIni && dTer && dTer<dIni) errs.push('Término deve ser ≥ Início');
+  return errs;
+}
+
+function save(){
+  const o = collect();
+  const errs = validate(o);
+  const elMsg = document.getElementById('msg');
+  if(errs.length){ elMsg.innerText = errs.join('\n'); show('msg',true); show('ok',false); return false; }
+
+  const id='OF-'+Date.now();
+  const payload={
+    id,
+    docente:o.docente, disciplina:o.disciplina, nomeOferta:o.nomeOferta, sigla:o.sigla,
+    creditos:toInt(o.creditos), carga:toInt(o.carga), tipo:o.tipo,
+    dataMatricula:o.dataMatricula, inicio:o.inicio, termino:o.termino,
+    encontros:toInt(o.encontros), vagas:toInt(o.vagas)
+  };
+
+  try{
+    const items = JSON.parse(localStorage.getItem('ofertas')||'[]');
+    items.push(payload);
+    localStorage.setItem('ofertas', JSON.stringify(items));
+    show('msg',false); show('ok',true);
+    return id;
+  }catch(e){
+    elMsg.innerText = "Não foi possível salvar no localStorage. Rode com servidor local (python -m http.server) ou habilite armazenamento local no navegador.";
+    show('msg',true); show('ok',false);
+    return false;
+  }
+}
+
+function resume(id){
+  try{
+    const items = JSON.parse(localStorage.getItem('ofertas')||'[]');
+    const item = items.find(x=>x.id===id) || items[items.length-1];
+    if(!item){ alert('Nada salvo ainda. Clique em Salvar.'); return; }
+    document.getElementById('rid').textContent=item.id;
+    const chips=document.getElementById('chips'); chips.innerHTML='';
+    for(const [k,v] of Object.entries(item)){
+      if(k==='id') continue;
+      const span=document.createElement('span'); span.className='pill';
+      span.textContent=`${label(k)}: ${v}`; chips.appendChild(span);
+    }
+    show('resumo',true);
+    window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+  }catch(e){
+    const elMsg = document.getElementById('msg');
+    elMsg.innerText = "Não foi possível ler do localStorage. Rode com servidor local (python -m http.server).";
+    show('msg',true); show('ok',false);
+  }
+}
+
+/* NOVO: limpar formulário e estado */
+function limpar(){
+  fields.forEach(f => document.getElementById(f).value = '');
+  show('msg', false);
+  show('ok', false);
+  show('resumo', false);
+  document.getElementById('btnAvancar').dataset.id = '';
+}
+
+/* Eventos */
+document.getElementById('btnSalvar').addEventListener('click', ()=>{
+  const id = save();
+  if(id) document.getElementById('btnAvancar').dataset.id = id;
+});
+document.getElementById('btnAvancar').addEventListener('click', (e)=>{
+  const id = e.target.dataset.id;
+  if(!id){ alert('Salve a oferta antes de avançar.'); return; }
+  resume(id);
+});
+document.getElementById('btnLimpar').addEventListener('click', limpar);
+
+/* Atalhos: Ctrl+S = salvar; Ctrl+Enter = avançar */
+document.addEventListener('keydown', (e)=>{
+  if(e.ctrlKey && (e.key==='s' || e.key==='S')){ e.preventDefault(); const id=save(); if(id) document.getElementById('btnAvancar').dataset.id=id; }
+  if(e.ctrlKey && e.key==='Enter'){ e.preventDefault(); const id=document.getElementById('btnAvancar').dataset.id; if(id) resume(id); }
+});
+</script>
+</body>
+</html>
